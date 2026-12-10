@@ -140,7 +140,7 @@
     <div class="row" id="tools" hidden><button id="back">← 목록</button><button id="print">한 장 인쇄</button><button id="addLesson" class="ghost">＋ 교안</button><button id="mkQuiz" class="ghost">문답지</button></div>
     <div class="row" id="lTools" hidden>
       <button id="lBack" class="ghost">← 교안 재료</button><button id="tabL" class="on">학습자용</button><button id="tabT">교사용</button>
-      <button id="pCur">인쇄</button><button id="pBoth">둘 다 인쇄</button>
+      <button id="pCur">PDF·인쇄</button><button id="pBoth">둘 다 PDF·인쇄</button><button id="dCur" class="ghost">DOC 저장</button><button id="dBoth" class="ghost">둘 다 DOC</button>
     </div>
   </div>
   <div class="card" id="report"></div>
@@ -171,7 +171,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbz_WrbOvx9el053D8cFj9LzXv5-fxSYZsuxxbXPhog84rY5TrKPIXrEyCnBCVBGydg9/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -451,8 +451,63 @@
   $('tabL').onclick = () => setTab('l');
   $('tabT').onclick = () => setTab('t');
   $('lBack').onclick = () => fromBox ? openBox() : lessonMode === 'quiz' ? home() : openBasket();
-  $('pCur').onclick = () => window.print();
-  $('pBoth').onclick = () => { document.body.classList.add('pboth'); window.print(); };
+  // 파일 이름: 설교 제목 + 탭 이름 (인쇄 창의 'PDF로 저장' 기본 이름으로도 쓰임)
+  const tabName = t => (t === 't' ? $('tabT') : $('tabL')).textContent;
+  const baseName = () => ((document.querySelector('#lesson h2') || {}).textContent || '교안').replace(/[\\/:*?"<>|]/g, '').trim();
+  function printAs(name) {
+    const old = document.title; document.title = name;
+    window.print();
+    setTimeout(() => { document.title = old; }, 1500);
+  }
+  $('pCur').onclick = () => printAs(baseName() + ' ' + tabName($('lesson').dataset.tab));
+  $('pBoth').onclick = () => { document.body.classList.add('pboth'); printAs(baseName() + ' ' + tabName('l') + '+' + tabName('t')); };
+
+  // DOC 저장: 워드·한글에서 열리는 .doc (화면 서식을 워드용으로 바꿔 담음)
+  const DOC_CSS = `body{font-family:'맑은 고딕',sans-serif;font-size:10.5pt}
+    h2{font-size:16pt;margin:4pt 0 2pt} h3{font-size:11.5pt;margin:10pt 0 4pt}
+    .band{background:#8c9097;color:#fff;font-weight:bold;padding:4pt 10pt;margin-bottom:8pt}
+    .yq .band{background:#ff6f4e} .band small{font-weight:normal;font-size:9pt}
+    .meta{color:#555;font-size:10pt} .yq .meta{color:#ff6f4e;font-weight:bold}
+    .star{font-weight:bold;margin:6pt 0 2pt} .d{margin:0 0 3pt 12pt}
+    .dots{border-bottom:1pt dotted #999;margin:8pt 0 2pt;height:2pt}
+    .src{color:#888;font-size:9pt;margin-top:10pt} .hint{background:#fff4ee;padding:6pt 8pt;margin:6pt 0}
+    .q{border:1.5pt solid #ffc9b5;padding:8pt 10pt;margin:8pt 0} .num{background:#ff6f4e;color:#fff;font-weight:bold}
+    .tag{color:#ff6f4e;font-weight:bold;font-size:9.5pt} .ans{border:1pt dashed #ffb347;background:#fff4ee;height:30pt;margin-top:6pt}
+    .ans.big{height:60pt} .ak{color:#444;margin-top:3pt;font-size:10pt} .cheer{text-align:center;color:#ff6f4e;font-weight:bold;margin-top:10pt}`;
+  // 워드에서 틀이 무너지지 않도록 상자·띠를 표(table)로 바꿈
+  const tbl = (inner, css, attrs) => `<table width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;" ${attrs || ''}><tr><td style="${css || ''}">${inner}</td></tr></table>`;
+  function sheetHtml(el) {
+    const c = el.cloneNode(true);
+    const col = el.classList.contains('yq') ? '#ff6f4e' : '#8c9097';
+    c.querySelectorAll('.band').forEach(e => { e.outerHTML = tbl(`<b style="color:#fff">${e.querySelector('span').innerHTML}</b> &nbsp;&nbsp; <span style="color:#fff;font-size:9pt">${e.querySelector('small').innerHTML}</span>`, `background:${col};`, `bgcolor="${col}"`) + '<p style="margin:0">&nbsp;</p>'; });
+    c.querySelectorAll('.hint').forEach(e => { e.outerHTML = tbl(e.innerHTML, 'background:#fff4ee;', 'bgcolor="#fff4ee"'); });
+    c.querySelectorAll('.ans').forEach(e => { e.outerHTML = `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:6pt"><tr><td style="border:1pt dashed #ffb347;background:#fff4ee;height:${e.classList.contains('big') ? 44 : 24}pt">&nbsp;</td></tr></table>`; });
+    c.querySelectorAll('.q').forEach(e => {
+      const n = e.querySelector('.num'), t = e.querySelector('.tag');
+      const head = `<b style="color:#ff6f4e;font-size:13pt">${n ? n.textContent : ''}</b> &nbsp; <b style="color:#ff6f4e;font-size:9.5pt">${t ? t.textContent : ''}</b>`;
+      if (n) n.remove(); if (t) t.remove();
+      e.outerHTML = `<p style="margin:4pt 0"></p>` + tbl(head + '<br>' + e.innerHTML, 'border:1.5pt solid #ffc9b5;');
+    });
+    c.querySelectorAll('.bk').forEach(e => { e.outerHTML = '<u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u>'; });
+    c.querySelectorAll('.dots').forEach(e => { e.outerHTML = '<hr style="border:0;border-top:1pt dotted #999;margin:6pt 0">'; });
+    c.querySelectorAll('h3').forEach(e => { e.innerHTML = '● ' + e.innerHTML; });
+    c.querySelectorAll('.d').forEach(e => { e.innerHTML = '- ' + e.innerHTML; });
+    return c.innerHTML;
+  }
+  function saveDoc(both) {
+    const sheets = [...document.querySelectorAll('#lesson .sheet')];
+    const pick = both ? sheets : sheets.filter(s => s.classList.contains($('lesson').dataset.tab));
+    const name = baseName() + ' ' + (both ? tabName('l') + '+' + tabName('t') : tabName($('lesson').dataset.tab));
+    const body = pick.map(s => sheetHtml(s)).join('<br clear=all style="page-break-before:always">');
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:21cm 29.7cm;margin:1.5cm}${DOC_CSS}</style></head><body>${body}</body></html>`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+    a.download = name + '.doc';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  $('dCur').onclick = () => saveDoc(false);
+  $('dBoth').onclick = () => saveDoc(true);
 
   $('mk').onclick = async () => {
     const ids = basket.filter(itemOf);
