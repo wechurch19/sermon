@@ -110,7 +110,7 @@
 </div>
 <div class="wrap" id="appWrap" hidden>
   <div class="noprint">
-    <div class="row top"><h1>📖 설교 분석</h1><span><button id="boxBtn" class="ghost">📦 교안 박스</button> <button id="addBtn">＋ 새 설교</button></span></div>
+    <div class="row top"><h1><button id="homeBtn" class="ghost" style="font-size:inherit;font-weight:inherit;padding:2px 8px">📖 설교 분석</button></h1><span><button id="boxBtn" class="ghost">📦 교안 박스</button> <button id="addBtn">＋ 새 설교</button></span></div>
 
     <div class="card" id="addCard" hidden>
       <div class="cols"><select id="year"></select><select id="worship"></select></div>
@@ -171,7 +171,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycby5ZnHGXqWt67aRJ43psz6j1qcAPyCEFXiRjGrkMrcGmgwmxQTq7tbjAQQlnvZL0c0l/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -473,22 +473,30 @@
   let docs = [], fromBox = false;
   try { docs = JSON.parse(load(K_DOCS) || '[]'); } catch (e) {}
   const saveDocs = () => store(K_DOCS, JSON.stringify(docs));
-  function addDoc(d) { if (!d) return; docs = [d, ...docs.filter(x => x.id !== d.id)]; saveDocs(); fromBox = false; }
+  function addDoc(d) { if (!d) return; if (d.saved === false) $('msg').textContent = '⚠ 교안 박스에 저장하지 못했습니다: ' + (d.saveError || '') + ' (박스에서 "다시 저장"을 눌러 주세요)'; docs = [d, ...docs.filter(x => x.id !== d.id)]; saveDocs(); fromBox = false; }
   function drawBox() {
-    $('boxList').innerHTML = docs.map(d => `<div class="brow"><span><b>${esc(d.title)}</b><small style="display:block;color:#777">${esc([d.date, d.note].filter(Boolean).join(' · '))}</small></span><span><button data-od="${esc(d.id)}">열기</button> <button class="ghost" data-dd="${esc(d.id)}">삭제</button></span></div>`).join('') || '<p>아직 만든 교안이 없습니다.</p>';
+    $('boxList').innerHTML = docs.map(d => `<div class="brow"><span><b>${esc(d.title)}</b><small style="display:block;color:#777">${esc([d.saved === false ? '⚠ 저장 안 됨' : '', d.date, d.note].filter(Boolean).join(' · '))}</small></span><span><button data-od="${esc(d.id)}">열기</button> ${d.saved === false ? `<button class="ghost" data-rd="${esc(d.id)}">다시 저장</button> ` : ''}<button class="ghost" data-dd="${esc(d.id)}">삭제</button></span></div>`).join('') || '<p>아직 만든 교안이 없습니다.</p>';
   }
   async function openBox() {
     $('findCard').hidden = $('addCard').hidden = $('lessonCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = $('lesson').hidden = $('lTools').hidden = true;
     $('boxCard').hidden = false; $('bar').hidden = true; $('msg').textContent = '';
     drawBox();
-    try { const r = await api('docs'); docs = r.docs; saveDocs(); drawBox(); }
+    try { const r = await api('docs'); docs = [...docs.filter(d => d.saved === false), ...r.docs]; saveDocs(); drawBox(); }
     catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : null; }
   }
   $('boxBtn').onclick = openBox;
+  $('homeBtn').onclick = () => { $('fy').value = ''; $('fw').value = ''; $('q').value = ''; home(); showList(); window.scrollTo(0, 0); };
   $('boxBack').onclick = home;
   $('boxList').onclick = async e => {
-    const o = e.target.closest('[data-od]'), x = e.target.closest('[data-dd]');
+    const o = e.target.closest('[data-od]'), x = e.target.closest('[data-dd]'), rt = e.target.closest('[data-rd]');
+    if (rt) {
+      const d = docs.find(v => v.id === rt.dataset.rd); if (!d) return;
+      $('msg').textContent = '저장하는 중…';
+      try { const r = await api('retryDoc', { doc: d }); docs = docs.filter(v => v.id !== d.id); docs.unshift(r.doc); saveDocs(); drawBox(); $('msg').textContent = r.doc.saved ? '저장했습니다.' : '⚠ 저장 실패: ' + (r.doc.saveError || ''); }
+      catch (er) { $('msg').textContent = er.message; }
+      return;
+    }
     if (o) {
       const d = docs.find(v => v.id === o.dataset.od); if (!d) return;
       if (d.kind === 'quiz') showQuiz(d.data, d.item); else showLesson(d.data, d.titles);
