@@ -72,6 +72,8 @@
   .yq .tag { display:inline-block; background:var(--soft); color:var(--c); border-radius:20px; padding:1px 9px; font-size:11.5px; font-weight:700; margin-left:6px; vertical-align:middle; }
   .yq .bk { display:inline-flex; justify-content:space-between; min-width:104px; width:auto; border:0; margin:0 4px; font-size:21px; font-weight:700; color:var(--c); vertical-align:middle; line-height:1; }
   .yq .bk::before { content:'('; } .yq .bk::after { content:')'; }
+  .yq .qrow { display:flex; align-items:flex-start; gap:8px; }
+  .yq .qrow .qt { flex:1; padding-top:2px; }
   .yq .ans { border:1.5px dashed var(--c2); border-radius:12px; background:var(--soft); margin-top:8px; height:40px; }
   .yq .ans.big { height:84px; }
   .yq .cheer { text-align:center; margin-top:12px; color:var(--c); font-weight:700; font-size:13px; }
@@ -171,7 +173,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbz_WrbOvx9el053D8cFj9LzXv5-fxSYZsuxxbXPhog84rY5TrKPIXrEyCnBCVBGydg9/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -395,15 +397,15 @@
       <h2>${esc(item.title)}</h2>
       <div class="meta">📖 ${esc(qz.passage || item.mainText || '')}</div>
       <div class="hint">${esc(qz.intro)}</div>
-      ${Q.map((x, i) => `<div class="q"><span class="num">${i + 1}</span><div style="margin-top:6px">${blanks(x.q)}</div>${box(x)}</div>`).join('')}
+      ${Q.map((x, i) => `<div class="q"><div class="qrow"><span class="num">${i + 1}</span><span class="qt">${blanks(x.q)}</span></div>${box(x)}</div>`).join('')}
       <div class="cheer">🙌 끝까지 집중해서 들어줘서 고마워요!</div>
     </div>
     <div class="card sheet t yq">
       <div class="band"><span>✅ 정답지</span><small>${esc(item.title)}</small></div>
       <h2>${esc(item.title)}</h2>
       <div class="meta">📖 ${esc(qz.passage || item.mainText || '')}</div>
-      ${Q.map((x, i) => `<div class="q"><span class="num">${i + 1}</span><div style="margin-top:6px">${
-        x.type === 'blank' ? esc(x.q).replace(/_{3,}/, `<b style="color:var(--c)">( ${esc(x.answer)} )</b>`) : esc(x.q)}</div>${
+      ${Q.map((x, i) => `<div class="q"><div class="qrow"><span class="num">${i + 1}</span><span class="qt">${
+        x.type === 'blank' ? esc(x.q).replace(/_{3,}/, `<b style="color:var(--c)">( ${esc(x.answer)} )</b>`) : esc(x.q)}</span></div>${
         x.type === 'blank' ? '' : `<div class="ak">→ ${x.type === 'think' ? '인도 방향: ' : '정답: '}${esc(x.answer)}</div>`}</div>`).join('')}
       ${src}
     </div>`;
@@ -483,10 +485,12 @@
     c.querySelectorAll('.hint').forEach(e => { e.outerHTML = tbl(e.innerHTML, 'background:#fff4ee;', 'bgcolor="#fff4ee"'); });
     c.querySelectorAll('.ans').forEach(e => { e.outerHTML = `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:6pt"><tr><td style="border:1pt dashed #ffb347;background:#fff4ee;height:${e.classList.contains('big') ? 44 : 24}pt">&nbsp;</td></tr></table>`; });
     c.querySelectorAll('.q').forEach(e => {
-      const n = e.querySelector('.num'), t = e.querySelector('.tag');
-      const head = `<b style="color:#ff6f4e;font-size:13pt">${n ? n.textContent : ''}</b> &nbsp; <b style="color:#ff6f4e;font-size:9.5pt">${t ? t.textContent : ''}</b>`;
-      if (n) n.remove(); if (t) t.remove();
-      e.outerHTML = `<p style="margin:4pt 0"></p>` + tbl(head + '<br>' + e.innerHTML, 'border:1.5pt solid #ffc9b5;');
+      const r = e.querySelector('.qrow');
+      if (r) {
+        const n = r.querySelector('.num').textContent, t = r.querySelector('.qt').innerHTML;
+        r.outerHTML = `<table width="100%" cellspacing="0" cellpadding="0"><tr><td width="30" valign="top" style="color:#ff6f4e;font-size:13pt;font-weight:bold">${n}</td><td valign="top">${t}</td></tr></table>`;
+      }
+      e.outerHTML = `<p style="margin:4pt 0"></p>` + tbl(e.innerHTML, 'border:1.5pt solid #ffc9b5;');
     });
     c.querySelectorAll('.bk').forEach(e => { e.outerHTML = '<u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u>'; });
     c.querySelectorAll('.dots').forEach(e => { e.outerHTML = '<hr style="border:0;border-top:1pt dotted #999;margin:6pt 0">'; });
