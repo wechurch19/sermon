@@ -110,7 +110,7 @@
 </div>
 <div class="wrap" id="appWrap" hidden>
   <div class="noprint">
-    <div class="row top"><h1>📖 설교 분석</h1><button id="addBtn">＋ 새 설교</button></div>
+    <div class="row top"><h1>📖 설교 분석</h1><span><button id="boxBtn" class="ghost">📦 교안 박스</button> <button id="addBtn">＋ 새 설교</button></span></div>
 
     <div class="card" id="addCard" hidden>
       <div class="cols"><select id="year"></select><select id="worship"></select></div>
@@ -124,6 +124,11 @@
       <input type="text" id="q" placeholder="제목 · 본문 · 키워드 · 예화 검색">
       <div id="count"></div>
       <div id="list"></div>
+    </div>
+    <div class="card" id="boxCard" hidden>
+      <h3 style="margin:0 0 6px">📦 교안 박스</h3>
+      <div id="boxList"></div>
+      <div class="row"><button id="boxBack" class="ghost">← 목록</button></div>
     </div>
     <div class="card" id="lessonCard" hidden>
       <h3 style="margin:0 0 6px">교안 재료</h3>
@@ -166,7 +171,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbz5P-17b2ImgpsbmSx0PTjjbfRxlbztaA-weO55OVIZNrmZ8qY8pwYEVV5DBD0aL8Kg/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -261,8 +266,9 @@
   $('pw').onkeydown = e => { if (e.key === 'Enter') enter(); };
 
   function home() {
+    fromBox = false;
     $('report').style.display = 'none';
-    $('lesson').hidden = $('lTools').hidden = $('lessonCard').hidden = true;
+    $('lesson').hidden = $('lTools').hidden = $('lessonCard').hidden = $('boxCard').hidden = true;
     $('tools').hidden = $('addCard').hidden = true;
     $('findCard').hidden = false;
     $('msg').textContent = '';
@@ -312,7 +318,7 @@
 
   function openBasket() {
     basket = basket.filter(itemOf);
-    $('findCard').hidden = $('addCard').hidden = true;
+    $('findCard').hidden = $('addCard').hidden = $('boxCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true; $('lesson').hidden = $('lTools').hidden = true;
     $('lessonCard').hidden = false;
     $('bList').innerHTML = basket.map(id => { const i = itemOf(id);
@@ -406,7 +412,7 @@
     lessonMode = 'quiz';
     $('tabL').textContent = '문답지'; $('tabT').textContent = '정답지'; $('lBack').textContent = '← 목록';
     renderQuiz(qz, item);
-    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = true;
+    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = $('boxCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true;
     $('lesson').hidden = $('lTools').hidden = false;
     setTab('l');
@@ -418,8 +424,8 @@
     [$('mkQuiz'), $('mkQuiz2')].forEach(b => b.disabled = true);
     $('msg').textContent = '문답지를 만드는 중입니다. 30초~1분 정도 걸립니다…';
     try {
-      const { quiz } = await api('quiz', { ids: [item.id], note: $('note').value.trim() });
-      $('msg').textContent = '';
+      const { quiz, doc } = await api('quiz', { ids: [item.id], note: $('note').value.trim() });
+      $('msg').textContent = ''; addDoc(doc);
       showQuiz(quiz, item);
     } catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : ($('msg').textContent = e.message); }
     $('mkQuiz').disabled = false; $('mkQuiz2').disabled = basket.length !== 1;
@@ -436,7 +442,7 @@
     lessonMode = 'lesson';
     $('tabL').textContent = '학습자용'; $('tabT').textContent = '교사용'; $('lBack').textContent = '← 교안 재료';
     renderLesson(l, titles);
-    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = true;
+    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = $('boxCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true;
     $('lesson').hidden = $('lTools').hidden = false;
     setTab('l');
@@ -444,7 +450,7 @@
   }
   $('tabL').onclick = () => setTab('l');
   $('tabT').onclick = () => setTab('t');
-  $('lBack').onclick = () => lessonMode === 'quiz' ? home() : openBasket();
+  $('lBack').onclick = () => fromBox ? openBox() : lessonMode === 'quiz' ? home() : openBasket();
   $('pCur').onclick = () => window.print();
   $('pBoth').onclick = () => { document.body.classList.add('pboth'); window.print(); };
 
@@ -454,11 +460,45 @@
     const titles = ids.map(id => itemOf(id).title);
     $('mk').disabled = true; $('msg').textContent = '교안을 만드는 중입니다. 30초~1분 정도 걸립니다…';
     try {
-      const { lesson } = await api('lesson', { ids, note: $('note').value.trim() });
-      $('msg').textContent = '';
+      const { lesson, doc } = await api('lesson', { ids, note: $('note').value.trim() });
+      $('msg').textContent = ''; addDoc(doc);
       showLesson(lesson, titles);
     } catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : ($('msg').textContent = e.message); }
     $('mk').disabled = false;
+  };
+
+
+  // ───── 교안 박스 (만든 교안·문답지 보관) ─────
+  const K_DOCS = 'sermon_docs';
+  let docs = [], fromBox = false;
+  try { docs = JSON.parse(load(K_DOCS) || '[]'); } catch (e) {}
+  const saveDocs = () => store(K_DOCS, JSON.stringify(docs));
+  function addDoc(d) { if (!d) return; docs = [d, ...docs.filter(x => x.id !== d.id)]; saveDocs(); fromBox = false; }
+  function drawBox() {
+    $('boxList').innerHTML = docs.map(d => `<div class="brow"><span><b>${esc(d.title)}</b><small style="display:block;color:#777">${esc([d.date, d.note].filter(Boolean).join(' · '))}</small></span><span><button data-od="${esc(d.id)}">열기</button> <button class="ghost" data-dd="${esc(d.id)}">삭제</button></span></div>`).join('') || '<p>아직 만든 교안이 없습니다.</p>';
+  }
+  async function openBox() {
+    $('findCard').hidden = $('addCard').hidden = $('lessonCard').hidden = true;
+    $('report').style.display = 'none'; $('tools').hidden = $('lesson').hidden = $('lTools').hidden = true;
+    $('boxCard').hidden = false; $('bar').hidden = true; $('msg').textContent = '';
+    drawBox();
+    try { const r = await api('docs'); docs = r.docs; saveDocs(); drawBox(); }
+    catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : null; }
+  }
+  $('boxBtn').onclick = openBox;
+  $('boxBack').onclick = home;
+  $('boxList').onclick = async e => {
+    const o = e.target.closest('[data-od]'), x = e.target.closest('[data-dd]');
+    if (o) {
+      const d = docs.find(v => v.id === o.dataset.od); if (!d) return;
+      if (d.kind === 'quiz') showQuiz(d.data, d.item); else showLesson(d.data, d.titles);
+      fromBox = true; $('lBack').textContent = '← 교안 박스';
+    } else if (x) {
+      if (!confirm('이 교안을 삭제할까요?')) return;
+      const id = x.dataset.dd;
+      docs = docs.filter(v => v.id !== id); saveDocs(); drawBox();
+      try { await api('delDoc', { id }); } catch (er) { $('msg').textContent = '삭제 요청에 실패했습니다. 다시 시도해 주세요.'; }
+    }
   };
 
   async function send(payload) {
