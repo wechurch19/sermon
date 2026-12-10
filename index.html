@@ -58,6 +58,24 @@
   .sheet .d::before { content:'- '; }
   .sheet .dots { border-bottom:1.5px dotted #999; margin:10px 0 2px; }
   .sheet .src { margin-top:12px; font-size:11px; color:#888; }
+  .sheet .q { margin:14px 0 4px; font-size:14.5px; }
+  .sheet .wl { border-bottom:1px solid #999; height:34px; }
+  .sheet .bk { display:inline-block; width:90px; border-bottom:1.5px solid #333; margin:0 3px; }
+  /* 청소년 문답지 디자인 */
+  .yq { --c:#ff6f4e; --c2:#ffb347; --soft:#fff4ee; --line:#ffc9b5; }
+  .yq .band { background:linear-gradient(90deg,var(--c),var(--c2)); border-radius:0 28px 28px 0; font-size:16px; padding:9px 18px; }
+  .yq h2 { font-size:22px; color:#222; }
+  .yq .meta { color:var(--c); font-weight:700; }
+  .yq .hint { background:var(--soft); border-radius:12px; padding:8px 12px; margin:8px 0 4px; font-size:13.5px; }
+  .yq .q { border:2px solid var(--line); border-radius:16px; padding:10px 12px; margin:11px 0; background:#fff; break-inside:avoid; }
+  .yq .num { display:inline-flex; width:26px; height:26px; border-radius:50%; background:var(--c); color:#fff; align-items:center; justify-content:center; font-weight:700; font-size:14px; margin-right:7px; vertical-align:middle; }
+  .yq .tag { display:inline-block; background:var(--soft); color:var(--c); border-radius:20px; padding:1px 9px; font-size:11.5px; font-weight:700; margin-left:6px; vertical-align:middle; }
+  .yq .bk { display:inline-flex; justify-content:space-between; min-width:104px; width:auto; border:0; margin:0 4px; font-size:21px; font-weight:700; color:var(--c); vertical-align:middle; line-height:1; }
+  .yq .bk::before { content:'('; } .yq .bk::after { content:')'; }
+  .yq .ans { border:1.5px dashed var(--c2); border-radius:12px; background:var(--soft); margin-top:8px; height:40px; }
+  .yq .ans.big { height:84px; }
+  .yq .cheer { text-align:center; margin-top:12px; color:var(--c); font-weight:700; font-size:13px; }
+  .yq .ak { color:#444; margin-top:4px; font-size:13px; }
   #tools { margin-bottom:10px; }
   #report h2 { margin:0 0 2px; font-size:20px; }
   #report .meta { color:#666; font-size:13px; border-bottom:2px solid #5a4330; padding-bottom:6px; }
@@ -111,10 +129,10 @@
       <h3 style="margin:0 0 6px">교안 재료</h3>
       <div id="bList"></div>
       <input type="text" id="note" placeholder="대상·요청 (선택) 예: 청년부 훈련 1과" style="margin-top:10px">
-      <div class="row"><button id="mk">교안 만들기</button><button id="bBack" class="ghost">← 목록</button></div>
+      <div class="row"><button id="mk">교안 만들기</button><button id="mkQuiz2" class="ghost">문답지 만들기 (1편)</button><button id="bBack" class="ghost">← 목록</button></div>
     </div>
     <div id="msg"></div>
-    <div class="row" id="tools" hidden><button id="back">← 목록</button><button id="print">한 장 인쇄</button><button id="addLesson" class="ghost">＋ 교안</button></div>
+    <div class="row" id="tools" hidden><button id="back">← 목록</button><button id="print">한 장 인쇄</button><button id="addLesson" class="ghost">＋ 교안</button><button id="mkQuiz" class="ghost">문답지</button></div>
     <div class="row" id="lTools" hidden>
       <button id="lBack" class="ghost">← 교안 재료</button><button id="tabL" class="on">학습자용</button><button id="tabT">교사용</button>
       <button id="pCur">인쇄</button><button id="pBoth">둘 다 인쇄</button>
@@ -148,7 +166,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbyv0-EZSAxyNJT7bU1nREygBiVHE2yiEeOBjzZdJ6MCJu_L4wfrvgoRUtEeuVekCZdg/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -256,7 +274,7 @@
   $('addBtn').onclick = () => { const open = $('addCard').hidden; home(); $('addCard').hidden = !open; };
   // ───── 교안 재료 담기 ─────
   const K_BASKET = 'sermon_basket';
-  let basket = [], curId = '', lessonData = null;
+  let basket = [], curId = '', lessonData = null, lessonMode = 'lesson';
   try { basket = JSON.parse(load(K_BASKET) || '[]'); } catch (e) {}
   const inBasket = id => basket.includes(String(id));
   const itemOf = id => items.find(x => String(x.id) === String(id));
@@ -300,6 +318,7 @@
     $('bList').innerHTML = basket.map(id => { const i = itemOf(id);
       return `<div class="brow"><span>${esc(i.title)}<small style="display:block;color:#777">${esc([i.year, i.worship, i.mainText].filter(Boolean).join(' · '))}</small></span><button class="ghost" data-rm="${esc(id)}">빼기</button></div>`; }).join('') || '<p>담은 설교가 없습니다.</p>';
     $('mk').disabled = !basket.length;
+    $('mkQuiz2').disabled = basket.length !== 1;
     renderBar();
   }
   $('bOpen').onclick = openBasket;
@@ -357,12 +376,65 @@
       ${src}
     </div>`;
   }
+  // ───── 청소년 문답지 ─────
+  const blanks = t => esc(t).replace(/_{3,}/g, '<span class="bk"></span>');
+  const TAG = { blank: '✏️ 빈칸', short: '💬 한 줄 답', think: '💡 나의 생각' };
+  function renderQuiz(qz, item) {
+    const Q = qz.questions;
+    const box = x => x.type === 'think' ? '<div class="ans big"></div>' : x.type === 'short' ? '<div class="ans"></div><div class="ans"></div>' : '';
+    const src = `<div class="src">바탕 설교: ${esc(item.title)}</div>`;
+    $('lesson').innerHTML = `
+    <div class="card sheet l yq">
+      <div class="band"><span>🎧 설교 노트</span><small>이름 __________  날짜 ________</small></div>
+      <h2>${esc(item.title)}</h2>
+      <div class="meta">📖 ${esc(qz.passage || item.mainText || '')}</div>
+      <div class="hint">${esc(qz.intro)}</div>
+      ${Q.map((x, i) => `<div class="q"><span class="num">${i + 1}</span><span class="tag">${TAG[x.type] || ''}</span><div style="margin-top:6px">${blanks(x.q)}</div>${box(x)}</div>`).join('')}
+      <div class="cheer">🙌 끝까지 집중해서 들어줘서 고마워요!</div>
+    </div>
+    <div class="card sheet t yq">
+      <div class="band"><span>✅ 정답지</span><small>${esc(item.title)}</small></div>
+      <h2>${esc(item.title)}</h2>
+      <div class="meta">📖 ${esc(qz.passage || item.mainText || '')}</div>
+      ${Q.map((x, i) => `<div class="q"><span class="num">${i + 1}</span><span class="tag">${TAG[x.type] || ''}</span><div style="margin-top:6px">${
+        x.type === 'blank' ? esc(x.q).replace(/_{3,}/, `<b style="color:var(--c)">( ${esc(x.answer)} )</b>`) : esc(x.q)}</div>${
+        x.type === 'blank' ? '' : `<div class="ak">→ ${x.type === 'think' ? '인도 방향: ' : '정답: '}${esc(x.answer)}</div>`}</div>`).join('')}
+      ${src}
+    </div>`;
+  }
+  function showQuiz(qz, item) {
+    lessonMode = 'quiz';
+    $('tabL').textContent = '문답지'; $('tabT').textContent = '정답지'; $('lBack').textContent = '← 목록';
+    renderQuiz(qz, item);
+    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = true;
+    $('report').style.display = 'none'; $('tools').hidden = true;
+    $('lesson').hidden = $('lTools').hidden = false;
+    setTab('l');
+    renderBar();
+  }
+  async function makeQuiz(id) {
+    const item = itemOf(id);
+    if (!item) return;
+    [$('mkQuiz'), $('mkQuiz2')].forEach(b => b.disabled = true);
+    $('msg').textContent = '문답지를 만드는 중입니다. 30초~1분 정도 걸립니다…';
+    try {
+      const { quiz } = await api('quiz', { ids: [item.id], note: $('note').value.trim() });
+      $('msg').textContent = '';
+      showQuiz(quiz, item);
+    } catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : ($('msg').textContent = e.message); }
+    $('mkQuiz').disabled = false; $('mkQuiz2').disabled = basket.length !== 1;
+  }
+  $('mkQuiz').onclick = () => makeQuiz(curId);
+  $('mkQuiz2').onclick = () => makeQuiz(basket[0]);
+
   function setTab(t) {
     $('lesson').dataset.tab = t;
     $('tabL').classList.toggle('on', t === 'l'); $('tabT').classList.toggle('on', t === 't');
   }
   function showLesson(l, titles) {
     lessonData = { l, titles };
+    lessonMode = 'lesson';
+    $('tabL').textContent = '학습자용'; $('tabT').textContent = '교사용'; $('lBack').textContent = '← 교안 재료';
     renderLesson(l, titles);
     $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true;
@@ -372,7 +444,7 @@
   }
   $('tabL').onclick = () => setTab('l');
   $('tabT').onclick = () => setTab('t');
-  $('lBack').onclick = openBasket;
+  $('lBack').onclick = () => lessonMode === 'quiz' ? home() : openBasket();
   $('pCur').onclick = () => window.print();
   $('pBoth').onclick = () => { document.body.classList.add('pboth'); window.print(); };
 
