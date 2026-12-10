@@ -31,8 +31,33 @@
   .top h1 { margin:0; }
   .cols { display:flex; gap:10px; }
   #count { font-size:13px; color:#666; margin-bottom:4px; }
-  #list button { display:block; width:100%; text-align:left; background:none; color:#222; border-radius:0; border-top:1px solid #e5dfd3; padding:10px 2px; font-weight:400; }
-  #list small { display:block; color:#777; }
+  .item { display:flex; align-items:center; gap:8px; border-top:1px solid #e5dfd3; }
+  .item .open { flex:1; text-align:left; background:none; color:#222; border-radius:0; padding:10px 2px; font-weight:400; }
+  .item .add { flex:none; padding:7px 10px; font-size:13px; background:#efe9dd; color:#5a4330; }
+  .item .add.on { background:#5a4330; color:#fff; }
+  .item small { display:block; color:#777; }
+  .ghost { background:#efe9dd; color:#5a4330; }
+  #bar { position:fixed; left:0; right:0; bottom:0; background:#3d2f23; color:#fff; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; justify-content:space-between; align-items:center; z-index:5; }
+  #bar[hidden] { display:none; }
+  #bar button { background:#f4f1ea; color:#3d2f23; }
+  #appWrap { padding-bottom:70px; }
+  .brow { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #e5dfd3; padding:8px 0; }
+  .brow button { padding:5px 10px; font-size:13px; }
+  #lTools { margin-bottom:10px; }
+  #lTools .on { background:#3d2f23; }
+  #lesson[data-tab="l"] .sheet.t, #lesson[data-tab="t"] .sheet.l { display:none; }
+  .sheet { font-size:14px; }
+  .sheet .band { display:flex; justify-content:space-between; align-items:center; background:linear-gradient(90deg,#8c9097,#c9ccd1); color:#fff; border-radius:0 24px 24px 0; padding:7px 18px; margin:0 0 10px -16px; font-weight:700; }
+  .sheet .band small { font-weight:400; font-size:12px; }
+  .sheet h2 { margin:6px 0 2px; font-size:19px; }
+  .sheet .meta { color:#555; font-size:13px; margin-bottom:6px; }
+  .sheet h3 { font-size:15px; margin:12px 0 5px; color:#111; }
+  .sheet h3::before { content:'● '; font-size:13px; }
+  .sheet .star { font-weight:700; margin:8px 0 2px; font-size:13.5px; }
+  .sheet .d { margin:0 0 3px 14px; text-indent:-12px; font-size:13.5px; }
+  .sheet .d::before { content:'- '; }
+  .sheet .dots { border-bottom:1.5px dotted #999; margin:10px 0 2px; }
+  .sheet .src { margin-top:12px; font-size:11px; color:#888; }
   #tools { margin-bottom:10px; }
   #report h2 { margin:0 0 2px; font-size:20px; }
   #report .meta { color:#666; font-size:13px; border-bottom:2px solid #5a4330; padding-bottom:6px; }
@@ -50,6 +75,9 @@
     .wrap { max-width:none; margin:0; padding:0; }
     #report { box-shadow:none; padding:0; margin:0; }
     tr { break-inside:avoid; }
+    #lesson .sheet { box-shadow:none; padding:0; margin:0; }
+    body.pboth #lesson .sheet { display:block !important; }
+    body.pboth #lesson .sheet.t { break-before:page; }
   }
 </style>
 </head>
@@ -79,11 +107,23 @@
       <div id="count"></div>
       <div id="list"></div>
     </div>
+    <div class="card" id="lessonCard" hidden>
+      <h3 style="margin:0 0 6px">교안 재료</h3>
+      <div id="bList"></div>
+      <input type="text" id="note" placeholder="대상·요청 (선택) 예: 청년부 훈련 1과" style="margin-top:10px">
+      <div class="row"><button id="mk">교안 만들기</button><button id="bBack" class="ghost">← 목록</button></div>
+    </div>
     <div id="msg"></div>
-    <div class="row" id="tools" hidden><button id="back">← 목록</button><button id="print">한 장 인쇄</button></div>
+    <div class="row" id="tools" hidden><button id="back">← 목록</button><button id="print">한 장 인쇄</button><button id="addLesson" class="ghost">＋ 교안</button></div>
+    <div class="row" id="lTools" hidden>
+      <button id="lBack" class="ghost">← 교안 재료</button><button id="tabL" class="on">학습자용</button><button id="tabT">교사용</button>
+      <button id="pCur">인쇄</button><button id="pBoth">둘 다 인쇄</button>
+    </div>
   </div>
   <div class="card" id="report"></div>
+  <div id="lesson" hidden data-tab="l"></div>
 </div>
+<div id="bar" class="noprint" hidden><span id="bCount"></span><button id="bOpen">교안 만들기 ▸</button></div>
 
 <script>
   const $ = id => document.getElementById(id);
@@ -108,7 +148,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbxtTkQZdnhgNfE78GczqxR0LehJR6j-DpKQ-o-8pf-p03LtsONK2JDWnGzP2Q4T73Ma/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '새벽', '청소년', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -161,7 +201,8 @@
       (!q || q.split(/\s+/).every(t => i.search.includes(t))));
     $('count').textContent = `${found.length}편` + (waiting ? ` · 분석 대기 ${waiting}편` : '');
     $('list').innerHTML = found.slice(0, 100).map(i =>
-      `<button data-id="${esc(i.id)}">${esc(i.title)}<small>${esc([i.year, i.worship, i.mainText].filter(Boolean).join(' · '))}</small></button>`).join('') +
+      `<div class="item"><button class="open" data-id="${esc(i.id)}">${esc(i.title)}<small>${esc([i.year, i.worship, i.mainText].filter(Boolean).join(' · '))}</small></button>` +
+      `<button class="add${inBasket(i.id) ? ' on' : ''}" data-add="${esc(i.id)}">${inBasket(i.id) ? '✓ 담음' : '＋ 교안'}</button></div>`).join('') +
       (found.length > 100 ? '<p>검색으로 좁혀 주세요.</p>' : '');
   }
 
@@ -203,18 +244,149 @@
 
   function home() {
     $('report').style.display = 'none';
+    $('lesson').hidden = $('lTools').hidden = $('lessonCard').hidden = true;
     $('tools').hidden = $('addCard').hidden = true;
     $('findCard').hidden = false;
     $('msg').textContent = '';
+    renderBar();
   }
 
   $('fy').onchange = $('fw').onchange = $('q').oninput = showList;
   $('back').onclick = home;
   $('addBtn').onclick = () => { const open = $('addCard').hidden; home(); $('addCard').hidden = !open; };
+  // ───── 교안 재료 담기 ─────
+  const K_BASKET = 'sermon_basket';
+  let basket = [], curId = '', lessonData = null;
+  try { basket = JSON.parse(load(K_BASKET) || '[]'); } catch (e) {}
+  const inBasket = id => basket.includes(String(id));
+  const itemOf = id => items.find(x => String(x.id) === String(id));
+  function saveBasket() { store(K_BASKET, JSON.stringify(basket)); renderBar(); }
+  function toggleBasket(id) {
+    id = String(id);
+    if (inBasket(id)) basket = basket.filter(x => x !== id);
+    else if (basket.length >= 5) { $('msg').textContent = '교안 재료는 최대 5편까지 담을 수 있습니다.'; return false; }
+    else basket.push(id);
+    $('msg').textContent = '';
+    saveBasket();
+    return true;
+  }
+  function renderBar() {
+    const n = basket.filter(itemOf).length;
+    $('bar').hidden = !n || !$('lessonCard').hidden || !$('lesson').hidden;
+    $('bCount').textContent = `교안 재료 ${n}편`;
+    $('addLesson').textContent = inBasket(curId) ? '✓ 교안에 담음' : '＋ 교안';
+  }
+
   $('list').onclick = e => {
-    const btn = e.target.closest('button');
-    const i = btn && items.find(x => x.id === btn.dataset.id);
-    if (i) render({ ...i.data, year: i.year, worship: i.worship, title: i.title, mainText: i.mainText });  // 서버 호출 없이 바로 표시
+    const add = e.target.closest('.add');
+    if (add) {
+      if (toggleBasket(add.dataset.add)) {
+        const on = inBasket(add.dataset.add);
+        add.classList.toggle('on', on); add.textContent = on ? '✓ 담음' : '＋ 교안';
+      }
+      return;
+    }
+    const btn = e.target.closest('.open');
+    const i = btn && itemOf(btn.dataset.id);
+    if (i) { curId = String(i.id); render({ ...i.data, year: i.year, worship: i.worship, title: i.title, mainText: i.mainText }); renderBar(); }
+  };
+  $('addLesson').onclick = () => { toggleBasket(curId); };
+
+  function openBasket() {
+    basket = basket.filter(itemOf);
+    $('findCard').hidden = $('addCard').hidden = true;
+    $('report').style.display = 'none'; $('tools').hidden = true; $('lesson').hidden = $('lTools').hidden = true;
+    $('lessonCard').hidden = false;
+    $('bList').innerHTML = basket.map(id => { const i = itemOf(id);
+      return `<div class="brow"><span>${esc(i.title)}<small style="display:block;color:#777">${esc([i.year, i.worship, i.mainText].filter(Boolean).join(' · '))}</small></span><button class="ghost" data-rm="${esc(id)}">빼기</button></div>`; }).join('') || '<p>담은 설교가 없습니다.</p>';
+    $('mk').disabled = !basket.length;
+    renderBar();
+  }
+  $('bOpen').onclick = openBasket;
+  $('bBack').onclick = home;
+  $('bList').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { toggleBasket(b.dataset.rm); openBasket(); } };
+
+  // ───── 교안 만들기와 보기 ─────
+  function renderLesson(l, titles) {
+    const L = l.learner, T = l.teacher;
+    const refs = [...new Set(L.verses.map(v => v.ref))].join(', ');
+    const d = t => `<div class="d">${t}</div>`;
+    const src = `<div class="src">바탕 설교: ${esc(titles.join(' / '))}</div>`;
+    const qs = [...L.understandQs, ...L.applyQs];
+    $('lesson').innerHTML = `
+    <div class="card sheet l">
+      <div class="band"><span>학습자 교재</span><small>이름 __________  날짜 ________</small></div>
+      <h2>${esc(l.title)}</h2>
+      <div class="meta">${esc(l.target)} · 말씀: ${esc(refs)}</div>
+      ${d(esc(l.goal))}
+      <div class="dots"></div>
+      <h3>말씀 정리</h3>
+      ${L.keyPoints.map(k => d(`<b>${esc(k.heading)}</b> ${esc(k.text)}`)).join('')}
+      <div class="dots"></div>
+      <h3>함께 읽을 말씀</h3>
+      ${L.verses.map(v => d(`<b>${esc(v.ref)}</b> ${esc(v.point)}`)).join('')}
+      <div class="dots"></div>
+      <h3>나눔 및 적용 질문</h3>
+      <div class="star">★ 말씀을 이해하기</div>${L.understandQs.map(q => d(esc(q))).join('')}
+      <div class="star">★★ 삶에 적용하기</div>${L.applyQs.map(q => d(esc(q))).join('')}
+      <div class="dots"></div>
+      <h3>이번 주 실천</h3>
+      ${L.practice.map(p => d(esc(p))).join('')}
+      <h3>기도</h3>${d(esc(L.prayer))}
+      ${src}
+    </div>
+    <div class="card sheet t">
+      <div class="band"><span>인도자 지침서</span><small>${esc(l.target)}</small></div>
+      <h2>${esc(l.title)}</h2>
+      <div class="meta">말씀: ${esc(refs)}</div>
+      ${d(esc(l.goal))}
+      <div class="dots"></div>
+      <h3>진행</h3>
+      ${T.timeline.map(r => d(`<b>${esc(r.minutes)} ${esc(r.step)}</b> ${esc(r.guide)}`)).join('')}
+      <div class="dots"></div>
+      <h3>꼭 전할 핵심</h3>
+      ${T.points.map(p => d(esc(p))).join('')}
+      <div class="dots"></div>
+      <h3>나눔 및 적용 질문</h3>
+      <div class="star">★ 말씀을 이해하기</div>${L.understandQs.map((q, i) => d(`${esc(q)}<br>&nbsp;&nbsp;→ <span style="color:#555">${esc(T.questionTips[i] || '')}</span>`)).join('')}
+      <div class="star">★★ 삶에 적용하기</div>${L.applyQs.map((q, i) => d(`${esc(q)}<br>&nbsp;&nbsp;→ <span style="color:#555">${esc(T.questionTips[L.understandQs.length + i] || '')}</span>`)).join('')}
+      ${T.illustrations.length ? `<div class="dots"></div><h3>예화 활용</h3>${T.illustrations.map(x => d(esc(x))).join('')}` : ''}
+      <div class="dots"></div>
+      <h3>주의할 점</h3>
+      ${T.cautions.map(x => d(esc(x))).join('')}
+      ${src}
+    </div>`;
+  }
+  function setTab(t) {
+    $('lesson').dataset.tab = t;
+    $('tabL').classList.toggle('on', t === 'l'); $('tabT').classList.toggle('on', t === 't');
+  }
+  function showLesson(l, titles) {
+    lessonData = { l, titles };
+    renderLesson(l, titles);
+    $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = true;
+    $('report').style.display = 'none'; $('tools').hidden = true;
+    $('lesson').hidden = $('lTools').hidden = false;
+    setTab('l');
+    renderBar();
+  }
+  $('tabL').onclick = () => setTab('l');
+  $('tabT').onclick = () => setTab('t');
+  $('lBack').onclick = openBasket;
+  $('pCur').onclick = () => window.print();
+  $('pBoth').onclick = () => { document.body.classList.add('pboth'); window.print(); };
+
+  $('mk').onclick = async () => {
+    const ids = basket.filter(itemOf);
+    if (!ids.length) return;
+    const titles = ids.map(id => itemOf(id).title);
+    $('mk').disabled = true; $('msg').textContent = '교안을 만드는 중입니다. 30초~1분 정도 걸립니다…';
+    try {
+      const { lesson } = await api('lesson', { ids, note: $('note').value.trim() });
+      $('msg').textContent = '';
+      showLesson(lesson, titles);
+    } catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : ($('msg').textContent = e.message); }
+    $('mk').disabled = false;
   };
 
   async function send(payload) {
@@ -255,8 +427,26 @@
       if (el.scrollHeight * z <= maxHeight) break;
     }
   }
-  window.addEventListener('beforeprint', fitOnePage);
-  window.addEventListener('afterprint', () => { $('report').style.zoom = ''; $('report').style.width = ''; });
+  // 교안: 학습자용·교사용을 각각 A4 한 장에 맞춤
+  function fitSheets() {
+    const width = 186 * 96 / 25.4, maxHeight = 255 * 96 / 25.4;  // 인쇄 때 글자 배치가 조금 달라도 넘치지 않게 여유를 둠
+    document.querySelectorAll('#lesson .sheet').forEach(el => {
+      const prev = el.style.display;
+      el.style.display = 'block';
+      let z = 1;
+      for (; z >= 0.5; z -= 0.02) {
+        el.style.zoom = z; el.style.width = (width / z) + 'px';
+        if (el.scrollHeight * z <= maxHeight) break;
+      }
+      el.style.display = prev;
+    });
+  }
+  window.addEventListener('beforeprint', () => { fitOnePage(); fitSheets(); });
+  window.addEventListener('afterprint', () => {
+    $('report').style.zoom = ''; $('report').style.width = '';
+    document.querySelectorAll('#lesson .sheet').forEach(el => { el.style.zoom = ''; el.style.width = ''; });
+    document.body.classList.remove('pboth');
+  });
   $('print').onclick = () => window.print();
 
   // 시작: 저장된 비밀번호가 있으면 바로 입장하고, 저장된 목록으로 먼저 보여준 뒤 뒤에서 갱신

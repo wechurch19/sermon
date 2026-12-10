@@ -1,5 +1,5 @@
 // 화면 파일을 기기에 저장해 두었다가 즉시 열고, 뒤에서 새 버전으로 갱신
-const CACHE = 'sermon-shell-v1';
+const CACHE = 'sermon-shell-v3';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon-192.png'])).then(() => self.skipWaiting()));
 });
