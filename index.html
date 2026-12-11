@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>설교 분석</title>
@@ -173,7 +175,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbyPY2yEsHr4_8GlXwD2VYPEXj9uMnXLAdiep6EAOl_bU04DQjXFzieoqAlkymPvLdGy/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '금요기도회', '새벽', '청소년', '절기', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -232,12 +234,15 @@
   }
 
   // 서버에서 최신 목록을 받아 갱신 (화면은 이미 저장된 목록으로 먼저 열려 있음)
+  let ver = '';
   async function refresh() {
     try {
-      const res = await api('list');
+      const res = await api('list', { have: ver });
+      $('msg').textContent = '';
+      if (res.same) { waiting = res.waiting || 0; showList(); return; }   // 바뀐 게 없으면 받을 것도 없음
+      ver = res.ver || '';
       store(K_LIST, JSON.stringify(res));
       setData(res);
-      $('msg').textContent = '';
     } catch (e) {
       if (e.auth) return showGate('비밀번호가 바뀌었습니다. 다시 입력해 주세요.', true);
       if (!items.length) $('msg').textContent = '불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
@@ -258,6 +263,7 @@
     $('enter').disabled = true; $('gmsg').textContent = '확인 중…';
     try {
       const res = await api('list');
+      ver = res.ver || '';
       store(K_PW, PW); store(K_LIST, JSON.stringify(res));
       showApp(); setData(res);
     } catch (e) {
@@ -632,7 +638,7 @@
   PW = load(K_PW) || '';
   if (PW) {
     showApp();
-    try { const c = JSON.parse(load(K_LIST) || 'null'); if (c) setData(c); } catch (e) {}
+    try { const c = JSON.parse(load(K_LIST) || 'null'); if (c) { ver = c.ver || ''; setData(c); } } catch (e) {}
     refresh();
   } else {
     showGate();
