@@ -101,6 +101,8 @@
     body.pboth #lesson .sheet { display:block !important; }
     body.pboth #lesson .sheet.t { break-before:page; }
   }
+  #lesson .sheet[contenteditable=true] { outline:2px dashed #d08a4e; outline-offset:4px; cursor:text; }
+  @media print { #lesson .sheet[contenteditable] { outline:none !important; } }
 </style>
 </head>
 <body>
@@ -145,6 +147,17 @@
     <div class="row" id="lTools" hidden>
       <button id="lBack" class="ghost">← 교안 재료</button><button id="tabL" class="on">학습자용</button><button id="tabT">교사용</button>
       <button id="pCur">PDF·인쇄</button><button id="pBoth">둘 다 PDF·인쇄</button><button id="dCur" class="ghost">DOC 저장</button><button id="dBoth" class="ghost">둘 다 DOC</button>
+      <button id="eBtn" class="ghost">✏️ 직접 수정</button><button id="eCancel" class="ghost" hidden>취소</button><button id="eReset" class="ghost" hidden>↩ 처음 모습으로</button><button id="rBtn" class="ghost">🔄 다시 만들기</button>
+    </div>
+    <div class="card" id="rPanel" hidden>
+      <b>어떻게 다시 만들까요?</b>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" data-tw="다르게 다시">🔀 다르게 다시</button>
+        <button class="ghost" data-tw="더 쉽게">🌱 더 쉽게</button>
+        <button class="ghost" data-tw="더 짧게">✂️ 더 짧고 간단하게</button>
+        <button class="ghost" data-tw="더 깊게">🔍 더 깊이 있게</button>
+      </div>
+      <div class="row"><input id="rText" placeholder="직접 요청하기 (예: 적용 질문을 청년에게 맞게)" style="flex:1;min-width:200px"><button id="rGo">이 요청으로 만들기</button><button id="rClose" class="ghost">닫기</button></div>
     </div>
   </div>
   <div class="card" id="report"></div>
@@ -175,7 +188,7 @@
     $('tools').hidden = false;
   }
 
-  const API = 'https://script.google.com/macros/s/AKfycbzqWxOkYp0j2OyT_4tArXinWgDmWoW06lUXYa4ybE0kcQm1kurrVTLLTv8-KuvbxAS8/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
+  const API = 'https://script.google.com/macros/s/여기에_웹앱_주소의_ID를_붙여넣기/exec'; // ← 배포 후 받은 웹 앱 URL 전체로 교체
   const WORSHIPS = ['주일', '수요', '금요기도회', '새벽', '청소년', '절기', '특별', '외부', '미지정'];
   const K_PW = 'sermon_pw', K_LIST = 'sermon_list';
   let PW = '', items = [], waiting = 0;
@@ -420,6 +433,7 @@
     lessonMode = 'quiz';
     $('tabL').textContent = '문답지'; $('tabT').textContent = '정답지'; $('lBack').textContent = '← 목록';
     renderQuiz(qz, item);
+    applyEdited();
     $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = $('boxCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true;
     $('lesson').hidden = $('lTools').hidden = false;
@@ -450,6 +464,7 @@
     lessonMode = 'lesson';
     $('tabL').textContent = '학습자용'; $('tabT').textContent = '교사용'; $('lBack').textContent = '← 교안 재료';
     renderLesson(l, titles);
+    applyEdited();
     $('findCard').hidden = $('lessonCard').hidden = $('addCard').hidden = $('boxCard').hidden = true;
     $('report').style.display = 'none'; $('tools').hidden = true;
     $('lesson').hidden = $('lTools').hidden = false;
@@ -533,12 +548,90 @@
   };
 
 
+
+  // ───── 다시 만들기 · 직접 수정 ─────
+  let curDoc = null, editSnap = null;
+  const TWEAKS = {
+    '다르게 다시': '이전과 다른 구성과 표현, 다른 질문으로 새로 만들어 주세요.',
+    '더 쉽게': '초등학교 6학년이 이해할 수 있게 더 쉬운 말과 쉬운 질문으로 만들어 주세요.',
+    '더 짧게': '문장과 질문을 더 짧고 간단하게 만들어 주세요.',
+    '더 깊게': '더 깊이 생각하게 하는 질문과 설명을 넣어 주세요.'
+  };
+  const sheets = () => [...document.querySelectorAll('#lesson .sheet')];
+  function cleanHtml(html) {
+    const t = document.createElement('template'); t.innerHTML = html;
+    t.content.querySelectorAll('script,iframe,object,embed,link,style,meta').forEach(n => n.remove());
+    t.content.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => {
+      if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name);
+    }));
+    return t.innerHTML;
+  }
+  function applyEdited() {   // 저장된 수정본이 있으면 화면에 덮어씌움
+    setEditing(false);
+    const e = curDoc && curDoc.edited;
+    sheets().forEach(s => { const k = s.classList.contains('t') ? 't' : 'l'; if (e && e[k]) s.innerHTML = cleanHtml(e[k]); });
+    $('eReset').hidden = !(e && (e.l || e.t));
+  }
+  function setEditing(on) {
+    sheets().forEach(s => on ? s.setAttribute('contenteditable', 'true') : s.removeAttribute('contenteditable'));
+    $('eBtn').textContent = on ? '💾 수정 저장' : '✏️ 직접 수정';
+    $('eBtn').classList.toggle('ghost', !on);
+    $('eCancel').hidden = !on;
+    if (on) $('eReset').hidden = true; else $('eReset').hidden = !(curDoc && curDoc.edited);
+    if (on) { $('msg').textContent = '글을 눌러 직접 고치세요. 다 고치면 "수정 저장"을 누르세요.'; }
+  }
+  async function persistEdit(edited) {
+    if (!curDoc) return;
+    curDoc.edited = edited;
+    const i = docs.findIndex(d => d.id === curDoc.id); if (i >= 0) docs[i] = curDoc; saveDocs();
+    if (curDoc.saved === false) { $('msg').textContent = '고친 내용은 이 기기에 저장했습니다. (교안 박스에 저장되지 않은 교안입니다)'; return; }
+    try { await api('updateDoc', { id: curDoc.id, edited }); $('msg').textContent = edited ? '수정한 내용을 저장했습니다.' : '처음 모습으로 되돌렸습니다.'; }
+    catch (e) { $('msg').textContent = '이 기기에는 저장했지만 서버 저장에 실패했습니다: ' + e.message; }
+  }
+  $('eBtn').onclick = async () => {
+    if (!$('eCancel').hidden) {   // 수정 중 → 저장
+      const edited = { l: '', t: '' };
+      sheets().forEach(s => { s.removeAttribute('contenteditable'); edited[s.classList.contains('t') ? 't' : 'l'] = cleanHtml(s.innerHTML); });
+      setEditing(false); $('eReset').hidden = false;
+      await persistEdit(edited);
+    } else { editSnap = sheets().map(s => s.innerHTML); setEditing(true); }
+  };
+  $('eCancel').onclick = () => { sheets().forEach((s, i) => { if (editSnap) s.innerHTML = editSnap[i]; }); setEditing(false); $('msg').textContent = ''; };
+  $('eReset').onclick = async () => {
+    if (!confirm('직접 고친 내용을 지우고 처음 만든 모습으로 되돌릴까요?')) return;
+    const d = curDoc; if (!d) return;
+    d.edited = null;
+    if (d.kind === 'quiz') { renderQuiz(d.data, d.item); } else { renderLesson(d.data, d.titles); }
+    setEditing(false); $('eReset').hidden = true;
+    await persistEdit(null);
+  };
+
+  $('rBtn').onclick = () => { $('rPanel').hidden = !$('rPanel').hidden; };
+  $('rClose').onclick = () => { $('rPanel').hidden = true; };
+  async function regenerate(tweak, label) {
+    const d = curDoc; if (!d) { $('msg').textContent = '다시 만들 교안 정보를 찾지 못했습니다. 교안 박스에서 열어 주세요.'; return; }
+    let ids = (d.ids || []).filter(itemOf);
+    if (!ids.length) ids = (d.titles || []).map(t => (items.find(i => i.title === t) || {}).id).filter(Boolean);
+    if (!ids.length) { $('msg').textContent = '이 교안의 원래 설교를 목록에서 찾지 못했습니다.'; return; }
+    $('rPanel').hidden = true;
+    const isQuiz = d.kind === 'quiz';
+    $('msg').textContent = (isQuiz ? '문답지' : '교안') + '를 다시 만드는 중입니다. 30초~1분 정도 걸립니다…';
+    try {
+      const r = await api(isQuiz ? 'quiz' : 'lesson', { ids: isQuiz ? [ids[0]] : ids, note: '', tweak, tweakLabel: label });
+      $('msg').textContent = ''; addDoc(r.doc); curDoc = r.doc;
+      if (isQuiz) showQuiz(r.quiz, itemOf(ids[0]) || d.item); else showLesson(r.lesson, ids.map(i => itemOf(i).title));
+      $('msg').textContent = '새로 만들었습니다. 이전 것은 교안 박스에 그대로 남아 있습니다.';
+    } catch (e) { e.auth ? showGate('비밀번호를 다시 입력해 주세요.', true) : ($('msg').textContent = e.message); }
+  }
+  $('rPanel').onclick = e => { const b = e.target.closest('[data-tw]'); if (b) regenerate(TWEAKS[b.dataset.tw], b.dataset.tw); };
+  $('rGo').onclick = () => { const t = $('rText').value.trim(); if (!t) { $('msg').textContent = '요청 내용을 적어 주세요.'; return; } regenerate(t, t.slice(0, 20)); };
+
   // ───── 교안 박스 (만든 교안·문답지 보관) ─────
   const K_DOCS = 'sermon_docs';
   let docs = [], fromBox = false;
   try { docs = JSON.parse(load(K_DOCS) || '[]'); } catch (e) {}
   const saveDocs = () => store(K_DOCS, JSON.stringify(docs));
-  function addDoc(d) { if (!d) return; if (d.saved === false) $('msg').textContent = '⚠ 교안 박스에 저장하지 못했습니다: ' + (d.saveError || '') + ' (박스에서 "다시 저장"을 눌러 주세요)'; docs = [d, ...docs.filter(x => x.id !== d.id)]; saveDocs(); fromBox = false; }
+  function addDoc(d) { if (!d) { curDoc = null; return; } if (d.saved === false) $('msg').textContent = '⚠ 교안 박스에 저장하지 못했습니다: ' + (d.saveError || '') + ' (박스에서 "다시 저장"을 눌러 주세요)'; docs = [d, ...docs.filter(x => x.id !== d.id)]; saveDocs(); fromBox = false; curDoc = d; }
   function drawBox() {
     $('boxList').innerHTML = docs.map(d => `<div class="brow"><span><b>${esc(d.title)}</b><small style="display:block;color:#777">${esc([d.saved === false ? '⚠ 저장 안 됨' : '', d.date, d.note].filter(Boolean).join(' · '))}</small></span><span><button data-od="${esc(d.id)}">열기</button> ${d.saved === false ? `<button class="ghost" data-rd="${esc(d.id)}">다시 저장</button> ` : ''}<button class="ghost" data-dd="${esc(d.id)}">삭제</button></span></div>`).join('') || '<p>아직 만든 교안이 없습니다.</p>';
   }
@@ -564,6 +657,7 @@
     }
     if (o) {
       const d = docs.find(v => v.id === o.dataset.od); if (!d) return;
+      curDoc = d;
       if (d.kind === 'quiz') showQuiz(d.data, d.item); else showLesson(d.data, d.titles);
       fromBox = true; $('lBack').textContent = '← 교안 박스';
     } else if (x) {
